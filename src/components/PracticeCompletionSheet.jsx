@@ -4,6 +4,7 @@ import { PenLine, Bookmark, Check } from "lucide-react";
 import { saveMoment } from "@/lib/savedMoments";
 import { TOOL_CARD_META, getToolIcon, cardName } from "@/components/EditorialCard";
 import { useLang } from "@/lib/i18n";
+import { pickQuote } from "@/lib/quotes";
 
 export default function PracticeCompletionSheet({ tool, values = {}, onDone, onRepeat }) {
   const navigate = useNavigate();
@@ -19,21 +20,11 @@ export default function PracticeCompletionSheet({ tool, values = {}, onDone, onR
 
   const Icon = meta.icon || getToolIcon(tool?.id);
 
-  // Derive available phrases
-  const rawOptions = tool?.ending?.options || [];
-  let phrases = [...rawOptions];
-  if (values.word) phrases = [values.word, ...phrases];
-  else if (values.choice) phrases = [values.choice, ...phrases];
-  else if (values.takeaway) phrases = [values.takeaway, ...phrases];
-  else if (values.thought) phrases = [values.thought, ...phrases];
-
-  if (phrases.length === 0) {
-    if (tool?.id === "nesheama") {
-      phrases = [t("לקחתי איתי רגע אחד\nשל נשימה.", "I took one moment\nof breath with me.")];
-    } else {
-      phrases = [t("לקחתי איתי רגע אחד\nשל שקט.", "I took one moment\nof quiet with me.")];
-    }
-  }
+  // One fixed quote per completion, picked once. The user's own words win if they wrote any.
+  const [quote] = useState(pickQuote);
+  const ownText = values.word || values.choice || values.takeaway || values.thought || "";
+  const currentPhrase = ownText || quote.text;
+  const phraseSource = ownText ? "" : quote.source;
 
   // Lock body scroll while the completion sheet is open
   useEffect(() => {
@@ -49,14 +40,6 @@ export default function PracticeCompletionSheet({ tool, values = {}, onDone, onR
     };
   }, []);
 
-  const [currentIndex, setCurrentIndex] = useState(0);
-  let currentPhrase = phrases[currentIndex % phrases.length];
-
-  // Specific visual formatting for נשמ״ה reference
-  if (tool?.id === "nesheama" && currentPhrase === "לקחתי איתי רגע אחד של נשימה.") {
-    currentPhrase = "לקחתי איתי רגע אחד\nשל נשימה.";
-  }
-
   // Automatically save this moment to local storage
   useEffect(() => {
     if (tool && currentPhrase) {
@@ -70,16 +53,10 @@ export default function PracticeCompletionSheet({ tool, values = {}, onDone, onR
         toolName: toolNameStr,
         type: "tool",
         text: currentPhrase,
-        details: values,
+        details: phraseSource ? { ...values, source: phraseSource } : values,
       });
     }
-  }, [currentIndex, currentPhrase, tool, meta.line1, meta.line2, values]);
-
-  const nextPhrase = () => {
-    if (phrases.length > 1) {
-      setCurrentIndex((i) => (i + 1) % phrases.length);
-    }
-  };
+  }, [currentPhrase, phraseSource, tool, meta.line1, meta.line2, values]);
 
   const kickerName = en
     ? tool?.id === "nesheama" ? "N.S.M.H." : cardName(tool?.id, lang, tool?.name || "Practice")
@@ -123,13 +100,13 @@ export default function PracticeCompletionSheet({ tool, values = {}, onDone, onR
         {/* Phrase + Pebble circle row */}
         <div className="flex items-center justify-between gap-4 mt-1">
           {/* Main Phrase text */}
-          <div
-            onClick={nextPhrase}
-            className={`text-start flex-1 ${phrases.length > 1 ? "cursor-pointer active:opacity-85" : ""}`}
-          >
+          <div className="text-start flex-1">
             <p className="text-[25px] sm:text-[27px] font-bold text-[#16161A] leading-[1.3] whitespace-pre-line">
               {currentPhrase}
             </p>
+            {phraseSource && (
+              <p className="mt-2 text-xs sm:text-[12.5px] text-[#6B6A63]">{phraseSource}</p>
+            )}
           </div>
 
           {/* Pebble circle with pattern/icon */}
