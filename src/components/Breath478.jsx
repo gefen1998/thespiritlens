@@ -99,6 +99,18 @@ export default function Breath478({ tool, tone = "open", onComplete }) {
     return () => { current?.pause(); window.speechSynthesis?.cancel(); stopPad(); };
   }, []);
 
+  // The long intro is shown in two halves; the recording itself is untouched.
+  let shownText = s.text;
+  if (s.key === "intro") {
+    const sentences = s.text.split(/(?<=[.!?])\s+/);
+    const total = s.text.length;
+    let acc = 0;
+    let cut = 0;
+    while (cut < sentences.length - 1 && acc < total * 0.45) acc += sentences[cut++].length;
+    const secondHalf = s.dur - left >= Math.round(s.dur * 0.48);
+    shownText = secondHalf ? sentences.slice(cut).join(" ") : sentences.slice(0, cut).join(" ");
+  }
+
   const big = s.key === "inhale" || s.key === "hold";
   return (
     <div className="relative isolate min-h-screen flex flex-col pb-10 overflow-hidden">
@@ -125,7 +137,17 @@ export default function Breath478({ tool, tone = "open", onComplete }) {
             <span key={c} className={`h-1.5 rounded-full transition-all duration-500 ${s.cycle === c + 1 ? "w-6 bg-foreground/60" : (s.cycle || (s.key === "outro" ? CYCLES + 1 : 0)) > c + 1 ? "w-1.5 bg-foreground/40" : "w-1.5 bg-foreground/15"}`} />
           ))}
         </div>
-        {s.text && <p className="t-practice text-foreground text-center max-w-md text-balance">{s.text}</p>}
+        {s.text && (
+          <motion.p
+            key={shownText}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.6 }}
+            className="t-practice text-foreground text-center max-w-md text-balance"
+          >
+            {shownText}
+          </motion.p>
+        )}
       </div>
       <div className="flex items-center justify-center gap-4 px-6">
         <button onClick={() => setRunning((r) => !r)} aria-label={running ? t("עצור", "Pause") : t("המשך", "Resume")} className="press grid place-items-center w-14 h-14 rounded-full bg-primary text-primary-foreground">
